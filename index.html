@@ -1,36 +1,3 @@
- Gemini
-Percakapan baru
-Koleksi
-Gambar
-Dijadwalkan
-Sesuaikan
-Selengkapnya
-Notebook baru
-Login Admin Dashboard
-Login Admin Dashboard
-Login Admin Monitoring
-Aplikasi Monitoring Perkara
-Percakapan dengan Gemini
-
-editkan html ini menjadi lebih baik, bisa login dengan akun admin sehingga untuk melihat datanya harus login admin dulu sedangkan tampilan dashboard bisa ditampilkan
-
-HTML tersebut telah diperbarui sehingga dashboard statistik dan grafik tetap terlihat terbuka, sementara data register perkara, tindakan mutasi/edit/hapus/export/import/reset, serta rincian sensitif dikunci dan baru dapat dilihat maupun dikelola setelah masuk dengan akun admin
-.   
-index.html
-Pembaruan Utama
-
-    Dashboard Terbuka vs. Data Terkunci Admin: Kartu KPI, progress bar, dan grafik beban kerja panitera tetap tampil sebagai ringkasan dashboard. Bagian data register perkara menampilkan panel locked state dengan tombol login admin sebelum tabel dan kontrol data dibuka
-    .
-
-    Sistem Login & Sesi Admin: Ditambahkan modal login admin dengan kredensial bawaan (admin / patng2026), tombol Isi Cepat Admin untuk memudahkan pengujian, indikator status sesi di header, serta tombol Keluar (Logout) dan kunci otomatis saat tab disembunyikan atau logout
-    .
-
-    Keamanan & Perapihan Kode: Aksi tambah, edit, hapus, pengisian cepat tanggal, export CSV, import file, dan reset data dilindungi pengecekan status login admin, serta pembersihan event listener dan toast dibuat lebih rapi
-    .
-    index.html
-
-HTML
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
