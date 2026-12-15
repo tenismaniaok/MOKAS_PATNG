@@ -553,7 +553,6 @@
                                 <th class="py-3.5 px-3 cursor-pointer hover:bg-emerald-900 transition" onclick="sortTable('tanggalPutus')">
                                     <div class="flex items-center gap-1">Tgl Putus <i data-lucide="arrow-up-down" class="w-3 h-3 opacity-70"></i></div>
                                 </th>
-                                <th class="py-3.5 px-3 bg-emerald-900/70">Tgl Terima Berkas</th>
                                 <th class="py-3.5 px-3 bg-emerald-900/70">Tgl PBT</th>
                                 <th class="py-3.5 px-3 bg-emerald-900/70">Status PBT</th>
                                 <th class="py-3.5 px-3 bg-emerald-900/70 text-center">Lama PBT</th>
@@ -2144,7 +2143,6 @@
                             nomor: headers.findIndex(h => h.includes('nomor perkara')),
                             jenis: headers.findIndex(h => h.includes('jenis perkara')),
                             putus: headers.findIndex(h => h.includes('tanggal putus') || h.includes('tgl putus')),
-                            terima: headers.findIndex(h => h.includes('tanggal terima') || h.includes('tgl terima')),
                             pbt: headers.findIndex(h => h.includes('pemberitahuan') || h.includes('tgl pbt')),
                             minutasi: headers.findIndex(h => h.includes('minutasi') || h.includes('penyerahan')),
                             ikrar: headers.findIndex(h => h.includes('ikrar')),
