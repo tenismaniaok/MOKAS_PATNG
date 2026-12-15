@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -158,7 +158,8 @@
                                 <button onclick="setTodayReference()" title="Gunakan Tanggal Hari Ini (Real-Time)"
                                     class="px-2.5 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-emerald-950 rounded-lg transition shadow-sm cursor-pointer whitespace-nowrap">
                                     Hari Ini
-                               </div>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -1266,6 +1267,8 @@ function refreshAll() {
 }
 
 async function initApp() {
+    loadMasterStaff();
+
     const savedCases = localStorage.getItem(STORAGE_KEY_CASES);
     const savedRefDate = localStorage.getItem(STORAGE_KEY_REF_DATE);
 
@@ -1302,20 +1305,38 @@ async function initApp() {
     await syncFromGoogleSheets();
 }
 
+let isSyncingToSheets = false;
+let pendingSheetSync = false;
+
 async function syncFromGoogleSheets() {
     if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes('PASTE_URL')) return;
     try {
-        const res = await fetch(GOOGLE_SCRIPT_URL);
+        const cacheBusterUrl = `${GOOGLE_SCRIPT_URL}?t=${Date.now()}`;
+        const res = await fetch(cacheBusterUrl, {
+            method: 'GET',
+            redirect: 'follow'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const result = await res.json();
         if (result.status === 'success' && Array.isArray(result.data)) {
             if (result.data.length > 0) {
-                casesData = result.data;
+                casesData = result.data.map((item, idx) => ({
+                    id: Number(item.id) || (idx + 1),
+                    nomorPerkara: item.nomorPerkara || '',
+                    jenisPerkara: item.jenisPerkara || '',
+                    tanggalPutus: normalizeDateStr(item.tanggalPutus) || item.tanggalPutus || '',
+                    tanggalPbt: normalizeDateStr(item.tanggalPbt) || item.tanggalPbt || '',
+                    tanggalMinutasi: normalizeDateStr(item.tanggalMinutasi) || item.tanggalMinutasi || '',
+                    tanggalIkrar: normalizeDateStr(item.tanggalIkrar) || item.tanggalIkrar || '',
+                    panitera: item.panitera || '',
+                    jurusita: item.jurusita || ''
+                }));
                 localStorage.setItem(STORAGE_KEY_CASES, JSON.stringify(casesData));
                 refreshAll();
                 showToast('Data tersinkronisasi dari Google Sheets', 'info');
             } else {
-                // Jika sheet masih kosong, kirim 26 data awal ke Google Sheets
-                await syncToGoogleSheets();
+                // Jika sheet masih kosong, kirim data awal ke Google Sheets
+                await syncToGoogleSheets(true);
             }
         }
     } catch (err) {
@@ -1324,25 +1345,71 @@ async function syncFromGoogleSheets() {
     }
 }
 
-async function syncToGoogleSheets() {
+async function syncToGoogleSheets(silent = false) {
     if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes('PASTE_URL')) return;
+    if (isSyncingToSheets) {
+        pendingSheetSync = true;
+        return;
+    }
+    isSyncingToSheets = true;
     try {
-        await fetch(GOOGLE_SCRIPT_URL, {
+        const res = await fetch(GOOGLE_SCRIPT_URL, {
             method: 'POST',
+            redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ cases: casesData })
+            body: JSON.stringify({
+                action: 'saveAll',
+                cases: casesData,
+                referenceDate: referenceDate
+            })
         });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        let result = { status: 'success' };
+        try {
+            result = JSON.parse(text);
+        } catch (e) {
+            // Jika Apps Script mengembalikan teks biasa tanpa JSON
+        }
+        if (result.status && result.status !== 'success') {
+            throw new Error(result.message || 'Apps Script mengembalikan status gagal');
+        }
+        if (!silent) {
+            showToast('Data berhasil disimpan otomatis ke Google Sheets', 'success');
+        }
     } catch (err) {
         console.error('Gagal mengirim data ke Google Sheets:', err);
-        showToast('Gagal menyinkronkan perubahan ke Google Sheets', 'error');
+        showToast('Gagal menyimpan otomatis ke Google Sheets (cek izin Web App)', 'error');
+    } finally {
+        isSyncingToSheets = false;
+        if (pendingSheetSync) {
+            pendingSheetSync = false;
+            syncToGoogleSheets(silent);
+        }
     }
+}
+
+function setTodayReference() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const todayStr = `${y}-${m}-${d}`;
+    referenceDate = todayStr;
+    const refInput = document.getElementById('referenceDateInput');
+    if (refInput) refInput.value = todayStr;
+    localStorage.setItem(STORAGE_KEY_REF_DATE, referenceDate);
+    const printEl = document.getElementById('printRefDateText');
+    if (printEl) printEl.textContent = formatIndoLongDate(referenceDate);
+    refreshAll();
+    showToast(`Tanggal acuan diatur ke hari ini (${formatIndoLongDate(todayStr)})`, 'info');
 }
 
 function saveToStorage() {
     localStorage.setItem(STORAGE_KEY_CASES, JSON.stringify(casesData));
     localStorage.setItem(STORAGE_KEY_REF_DATE, referenceDate);
-    // Kirim pembaruan ke Google Sheets di latar belakang
-    syncToGoogleSheets();
+    // Kirim pembaruan ke Google Sheets secara otomatis
+    syncToGoogleSheets(false);
 }
         // =========================================================================
         // 5. UPDATE KPI DASHBOARD, GRAFIK ANALITIK & REKAP PUBLIK
