@@ -948,6 +948,7 @@
         // 1. KONFIGURASI PENYIMPANAN, KREDENSIAL ADMIN & DATA AWAL (26 PERKARA)
         // =========================================================================
         const DEFAULT_REFERENCE_DATE = '2026-07-13';
+        https://script.google.com/macros/s/AKfycbyMbEyJVpwLBXSXGILgFU-Nq6XsD_JinU8TpTnDtD8Y2xIK4JyMFL95fv9kC9ej18Fd/exec
         const STORAGE_KEY_CASES = 'pa_tng_monitoring_cases_v2';
         const STORAGE_KEY_REF_DATE = 'pa_tng_monitoring_ref_date_v2';
         const STORAGE_KEY_ADMIN_CRED = 'pa_tng_admin_credentials_v2';
@@ -1231,106 +1232,85 @@
         // =========================================================================
         // 4. INISIALISASI & PENYIMPANAN LOCALSTORAGE
         // =========================================================================
-        function initApp() {
-            const savedCases = localStorage.getItem(STORAGE_KEY_CASES);
-            const savedRefDate = localStorage.getItem(STORAGE_KEY_REF_DATE);
+async function initApp() {
+    const savedCases = localStorage.getItem(STORAGE_KEY_CASES);
+    const savedRefDate = localStorage.getItem(STORAGE_KEY_REF_DATE);
 
-            if (savedCases) {
-                try {
-                    casesData = JSON.parse(savedCases);
-                } catch (e) {
-                    casesData = JSON.parse(JSON.stringify(INITIAL_CASES));
-                }
-            } else {
-                casesData = JSON.parse(JSON.stringify(INITIAL_CASES));
-                saveToStorage();
-            }
-
-            loadMasterStaff();
-
-            referenceDate = savedRefDate || DEFAULT_REFERENCE_DATE;
-            const refInput = document.getElementById('referenceDateInput');
-            refInput.value = referenceDate;
-            document.getElementById('printRefDateText').textContent = formatIndoLongDate(referenceDate);
-
-            refInput.addEventListener('change', (e) => {
-                if (e.target.value) {
-                    referenceDate = e.target.value;
-                    localStorage.setItem(STORAGE_KEY_REF_DATE, referenceDate);
-                    document.getElementById('printRefDateText').textContent = formatIndoLongDate(referenceDate);
-                    refreshAll();
-                    showToast(`Tanggal acuan diubah ke ${formatIndoLongDate(referenceDate)}`, 'info');
-                }
-            });
-
-            loadAuthState();
-            refreshAll();
+    // Muat cache lokal terlebih dahulu agar tampilan cepat muncul
+    if (savedCases) {
+        try {
+            casesData = JSON.parse(savedCases);
+        } catch (e) {
+            casesData = JSON.parse(JSON.stringify(INITIAL_CASES));
         }
+    } else {
+        casesData = JSON.parse(JSON.stringify(INITIAL_CASES));
+    }
 
-        function loadMasterStaff() {
-            const savedStaff = localStorage.getItem(STORAGE_KEY_MASTER_STAFF);
-            const casePanitera = casesData.map(c => c.panitera).filter(Boolean);
-            const caseJurusita = casesData.map(c => c.jurusita).filter(Boolean);
+    referenceDate = savedRefDate || DEFAULT_REFERENCE_DATE;
+    const refInput = document.getElementById('referenceDateInput');
+    refInput.value = referenceDate;
+    document.getElementById('printRefDateText').textContent = formatIndoLongDate(referenceDate);
 
-            if (savedStaff) {
-                try {
-                    const parsed = JSON.parse(savedStaff);
-                    masterStaff.panitera = [...new Set([...(parsed.panitera || []), ...casePanitera])].sort();
-                    masterStaff.jurusita = [...new Set([...(parsed.jurusita || []), ...caseJurusita])].sort();
-                } catch (e) {
-                    masterStaff.panitera = [...new Set(casePanitera)].sort();
-                    masterStaff.jurusita = [...new Set(caseJurusita)].sort();
-                }
-            } else {
-                masterStaff.panitera = [...new Set(casePanitera)].sort();
-                masterStaff.jurusita = [...new Set(caseJurusita)].sort();
-            }
-            localStorage.setItem(STORAGE_KEY_MASTER_STAFF, JSON.stringify(masterStaff));
-        }
-
-        function saveMasterStaff() {
-            masterStaff.panitera = [...new Set(masterStaff.panitera.map(s => s.trim()).filter(Boolean))].sort();
-            masterStaff.jurusita = [...new Set(masterStaff.jurusita.map(s => s.trim()).filter(Boolean))].sort();
-            localStorage.setItem(STORAGE_KEY_MASTER_STAFF, JSON.stringify(masterStaff));
-        }
-
-        function saveToStorage() {
-            localStorage.setItem(STORAGE_KEY_CASES, JSON.stringify(casesData));
+    refInput.addEventListener('change', (e) => {
+        if (e.target.value) {
+            referenceDate = e.target.value;
             localStorage.setItem(STORAGE_KEY_REF_DATE, referenceDate);
-            saveMasterStaff();
-        }
-
-        function setTodayReference() {
-            const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            const dd = String(today.getDate()).padStart(2, '0');
-            referenceDate = `${yyyy}-${mm}-${dd}`;
-            document.getElementById('referenceDateInput').value = referenceDate;
             document.getElementById('printRefDateText').textContent = formatIndoLongDate(referenceDate);
-            saveToStorage();
             refreshAll();
-            showToast(`Menggunakan tanggal hari ini: ${formatIndoLongDate(referenceDate)}`, 'info');
+            showToast(`Tanggal acuan diubah ke ${formatIndoLongDate(referenceDate)}`, 'info');
         }
+    });
 
-        function setExcelReference() {
-            referenceDate = DEFAULT_REFERENCE_DATE;
-            document.getElementById('referenceDateInput').value = referenceDate;
-            document.getElementById('printRefDateText').textContent = formatIndoLongDate(referenceDate);
-            saveToStorage();
-            refreshAll();
-            showToast('Tanggal acuan dikembalikan ke 13 Juli 2026 (Sesuai Excel)', 'info');
-        }
+    loadAuthState();
+    refreshAll();
 
-        function refreshAll() {
-            updateDashboardKPIs();
-            if (isAdminLoggedIn) {
-                populateFilterDropdowns();
-                renderTable();
+    // Tarik data terbaru dari Google Sheets di Google Drive
+    await syncFromGoogleSheets();
+}
+
+async function syncFromGoogleSheets() {
+    if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes('PASTE_URL')) return;
+    try {
+        const res = await fetch(GOOGLE_SCRIPT_URL);
+        const result = await res.json();
+        if (result.status === 'success' && Array.isArray(result.data)) {
+            if (result.data.length > 0) {
+                casesData = result.data;
+                localStorage.setItem(STORAGE_KEY_CASES, JSON.stringify(casesData));
+                refreshAll();
+                showToast('Data tersinkronisasi dari Google Sheets', 'info');
+            } else {
+                // Jika sheet masih kosong, kirim 26 data awal ke Google Sheets
+                await syncToGoogleSheets();
             }
-            lucide.createIcons();
         }
+    } catch (err) {
+        console.error('Gagal mengambil data dari Google Sheets:', err);
+        showToast('Mode offline: menggunakan data penyimpanan lokal', 'info');
+    }
+}
 
+async function syncToGoogleSheets() {
+    if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes('PASTE_URL')) return;
+    try {
+        await fetch(GOOGLE_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ cases: casesData })
+        });
+    } catch (err) {
+        console.error('Gagal mengirim data ke Google Sheets:', err);
+        showToast('Gagal menyinkronkan perubahan ke Google Sheets', 'error');
+    }
+}
+
+function saveToStorage() {
+    localStorage.setItem(STORAGE_KEY_CASES, JSON.stringify(casesData));
+    localStorage.setItem(STORAGE_KEY_REF_DATE, referenceDate);
+    // Kirim pembaruan ke Google Sheets di latar belakang
+    syncToGoogleSheets();
+}
         // =========================================================================
         // 5. UPDATE KPI DASHBOARD, GRAFIK ANALITIK & REKAP PUBLIK
         // =========================================================================
